@@ -23,7 +23,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const supabaseUrl = 'https://kxnrfzcurobahklqefjs.supabase.co';
-const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt4bnJmemN1cm9iYWhrbHFlZmpzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Mzc5NTk1MzUsImV4cCI6MjA1MzUzNTUzNX0.pHrrAPHV1ln1OHugnB93DTUY5TL9K8dYREhz1o0GkjE'; // Ensure you replace this securely
+const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt4bnJmemN1cm9iYWhrbHFlZmpzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Mzc5NTk1MzUsImV4cCI6MjA1MzUzNTUzNX0.pHrrAPHV1ln1OHugnB93DTUY5TL9K8dYREhz1o0GkjE';
 const supabase = createClient(supabaseUrl, supabaseKey);
 
 type Material = {
@@ -36,7 +36,7 @@ type MaterialEntry = {
   id: number;
   material_name: string;
   quantity: number;
-  damage:number;
+  damage: number;
   action: string;
   date: string;
   created_by: string;
@@ -69,7 +69,7 @@ export default function MaterialsManagement() {
     const fetchEntries = async () => {
       let query = supabase
         .from('material_entries')
-        .select('id, material_id, quantity, action, date, created_by,damage')
+        .select('id, material_id, quantity, damage, action, date, created_by')
         .eq('created_by', 'Production Manager');
 
       if (filter === 'daily' || filter === 'monthly' || filter === 'yearly') {
@@ -125,6 +125,12 @@ export default function MaterialsManagement() {
       return;
     }
 
+    // Validate damage input when action is "Used in production"
+    if (action === 'Used in production' && !damage) {
+      alert('Please specify the damaged quantity when recording production usage.');
+      return;
+    }
+
     setLoading(true);
     const currentDate = new Date().toISOString();
 
@@ -132,7 +138,7 @@ export default function MaterialsManagement() {
       {
         material_id: selectedMaterial,
         quantity: Number(quantity),
-        damage: Number(damage),
+        damage: action === 'Used in production' ? Number(damage) : 0,
         action,
         date: currentDate,
         created_by: 'Production Manager',
@@ -142,11 +148,32 @@ export default function MaterialsManagement() {
     if (entryError) {
       console.error('Error adding material entry:', entryError);
       alert('Failed to add material entry.');
-      setLoading(false);
-      return;
-    }else{
+    } else {
       alert('Material entry added successfully.');
-      window.location.reload();
+      // Reset form
+      setSelectedMaterial(null);
+      setQuantity('');
+      setDamage('');
+      setAction('');
+      // Refresh data
+      const fetchData = async () => {
+        const { data: materials } = await supabase.from('materials').select('id, name, amount_available');
+        const { data: entries } = await supabase
+          .from('material_entries')
+          .select('id, material_id, quantity, damage, action, date, created_by')
+          .eq('created_by', 'Production Manager')
+          .order('date', { ascending: false });
+
+        if (materials) setMaterials(materials);
+        if (entries) {
+          const mergedEntries = entries.map(entry => ({
+            ...entry,
+            material_name: materials?.find(material => material.id === entry.material_id)?.name || 'Unknown',
+          }));
+          setMaterialEntries(mergedEntries);
+        }
+      };
+      fetchData();
     }
 
     setLoading(false);
@@ -167,44 +194,65 @@ export default function MaterialsManagement() {
           <DialogContent>
             <DialogHeader>
               <DialogTitle>Add New Material Entry</DialogTitle>
-              <DialogDescription>Select material and specify quantity.</DialogDescription>
+              <DialogDescription>Record material transactions</DialogDescription>
             </DialogHeader>
 
-            {/* Material Selection */}
-            <Select onValueChange={(value) => setSelectedMaterial(Number(value))}>
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Select Material" />
-              </SelectTrigger>
-              <SelectContent>
-                {materials.map((material) => (
-                  <SelectItem key={material.id} value={String(material.id)}>
-                    {material.name} (Available: {material.amount_available})
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            {/* Quantity Input */}
-            <Input type="number" placeholder="Quantity received" value={quantity} onChange={(e) => setQuantity(e.target.value)} className="w-full" />
-             {/* Quantity Input */}
-            <Input type="number" placeholder="Quantity damaged" value={damage} onChange={(e) => setDamage(e.target.value)} className="w-full" />
-
-            {/* Action Selection */}
+            {/* Action Selection - First Step */}
             <Select onValueChange={setAction}>
               <SelectTrigger className="w-full">
                 <SelectValue placeholder="Select Action" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="Received(from store)">Received(from store)</SelectItem>
-                <SelectItem value="Used(in production)">Used(in production)</SelectItem>
+                <SelectItem value="Received from store">Received from store</SelectItem>
+                <SelectItem value="Used in production">Used in production</SelectItem>
                 <SelectItem value="Sold">Sold</SelectItem>
               </SelectContent>
             </Select>
 
-            {/* Submit Button */}
-            <Button onClick={handleAddEntry} disabled={loading}>
-              {loading ? 'Processing...' : 'Add Entry'}
-            </Button>
+            {/* Material Selection - Only shown after action is selected */}
+            {action && (
+              <Select onValueChange={(value) => setSelectedMaterial(Number(value))}>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Select Material" />
+                </SelectTrigger>
+                <SelectContent>
+                  {materials.map((material) => (
+                    <SelectItem key={material.id} value={String(material.id)}>
+                      {material.name} (Available: {material.amount_available})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+
+            {/* Quantity Input - Only shown after material is selected */}
+            {selectedMaterial && (
+              <Input 
+                type="number" 
+                placeholder={`Quantity ${action.toLowerCase()}`} 
+                value={quantity} 
+                onChange={(e) => setQuantity(e.target.value)} 
+                className="w-full" 
+              />
+            )}
+
+            {/* Damage Input - Only shown for "Used in production" action */}
+            {action === 'Used in production' && selectedMaterial && (
+              <Input 
+                type="number" 
+                placeholder="Quantity damaged" 
+                value={damage} 
+                onChange={(e) => setDamage(e.target.value)} 
+                className="w-full" 
+              />
+            )}
+
+            {/* Submit Button - Only shown when all required fields are filled */}
+            {selectedMaterial && quantity && (action !== 'Used in production' || damage) && (
+              <Button onClick={handleAddEntry} disabled={loading}>
+                {loading ? 'Processing...' : 'Add Entry'}
+              </Button>
+            )}
           </DialogContent>
         </Dialog>
       </div>
@@ -240,6 +288,9 @@ export default function MaterialsManagement() {
           <TableRow>
             <TableHead>Material</TableHead>
             <TableHead>Quantity</TableHead>
+            {materialEntries.some(entry => entry.action === 'Used in production') && (
+              <TableHead>Damaged</TableHead>
+            )}
             <TableHead>Action</TableHead>
             <TableHead>Date</TableHead>
           </TableRow>
@@ -249,6 +300,11 @@ export default function MaterialsManagement() {
             <TableRow key={entry.id}>
               <TableCell>{entry.material_name}</TableCell>
               <TableCell>{entry.quantity}</TableCell>
+              {materialEntries.some(e => e.action === 'Used in production') && (
+                <TableCell>
+                  {entry.action === 'Used in production' ? entry.damage : '-'}
+                </TableCell>
+              )}
               <TableCell>{entry.action}</TableCell>
               <TableCell>{new Date(entry.date).toLocaleDateString()}</TableCell>
             </TableRow>
