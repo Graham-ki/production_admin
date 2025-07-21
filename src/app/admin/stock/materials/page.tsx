@@ -36,6 +36,7 @@ type MaterialEntry = {
   id: number;
   material_name: string;
   quantity: number;
+  damage:number;
   action: string;
   date: string;
   created_by: string;
@@ -46,6 +47,7 @@ export default function MaterialsManagement() {
   const [materialEntries, setMaterialEntries] = useState<MaterialEntry[]>([]);
   const [selectedMaterial, setSelectedMaterial] = useState<number | null>(null);
   const [quantity, setQuantity] = useState('');
+  const damage, setDamage] = useState('');
   const [action, setAction] = useState('');
   const [loading, setLoading] = useState(false);
   const [filter, setFilter] = useState('all');
@@ -130,6 +132,7 @@ export default function MaterialsManagement() {
       {
         material_id: selectedMaterial,
         quantity: Number(quantity),
+        damage: Number(damage),
         action,
         date: currentDate,
         created_by: 'Production Manager',
@@ -182,7 +185,9 @@ export default function MaterialsManagement() {
             </Select>
 
             {/* Quantity Input */}
-            <Input type="number" placeholder="Quantity" value={quantity} onChange={(e) => setQuantity(e.target.value)} className="w-full" />
+            <Input type="number" placeholder="Quantity received" value={quantity} onChange={(e) => setQuantity(e.target.value)} className="w-full" />
+             {/* Quantity Input */}
+            <Input type="number" placeholder="Quantity damaged" value={damage} onChange={(e) => setDamage(e.target.value)} className="w-full" />
 
             {/* Action Selection */}
             <Select onValueChange={setAction}>
@@ -190,8 +195,9 @@ export default function MaterialsManagement() {
                 <SelectValue placeholder="Select Action" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="Received">Received</SelectItem>
-                <SelectItem value="Used">Used</SelectItem>
+                <SelectItem value="Received(from store)">Received(from store)</SelectItem>
+                <SelectItem value="Used(in production)">Used(in production)</SelectItem>
+                <SelectItem value="Sold">Sold</SelectItem>
               </SelectContent>
             </Select>
 
