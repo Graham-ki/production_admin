@@ -69,7 +69,7 @@ export default function MaterialsManagement() {
     const fetchEntries = async () => {
       let query = supabase
         .from('material_entries')
-        .select('id, material_id, quantity, action, date, created_by')
+        .select('id, material_id, quantity, action, date, created_by,damage')
         .eq('created_by', 'Production Manager');
 
       if (filter === 'daily' || filter === 'monthly' || filter === 'yearly') {
