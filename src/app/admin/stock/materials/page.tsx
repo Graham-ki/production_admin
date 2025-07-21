@@ -47,7 +47,7 @@ export default function MaterialsManagement() {
   const [materialEntries, setMaterialEntries] = useState<MaterialEntry[]>([]);
   const [selectedMaterial, setSelectedMaterial] = useState<number | null>(null);
   const [quantity, setQuantity] = useState('');
-  const damage, setDamage] = useState('');
+  const [damage, setDamage] = useState('');
   const [action, setAction] = useState('');
   const [loading, setLoading] = useState(false);
   const [filter, setFilter] = useState('all');
