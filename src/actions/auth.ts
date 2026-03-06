@@ -3,10 +3,10 @@
 import { createClient } from '@/supabase/server';
 
 export const authenticate = async (email: string, password: string) => {
-  const supabase = createClient();
+  const supabase = await createClient();
   try {
     // Authenticate the user with email and password
-    const { data: authData, error: authError } = await (await supabase).auth.signInWithPassword({
+    const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
@@ -15,7 +15,7 @@ export const authenticate = async (email: string, password: string) => {
     if (authError) throw authError;
 
     // Fetch user data to check role
-    const { data: userData, error: userError } = await (await supabase)
+    const { data: userData, error: userError } = await supabase
       .from('users')
       .select('*')
       .eq('id', authData.user.id)
@@ -26,13 +26,7 @@ export const authenticate = async (email: string, password: string) => {
       throw new Error('User data not found or error fetching user data');
     }
 
-    // Check if user is an admin
-    if (userData.type !== 'PRODUCTION_MANAGER') {
-      alert('Access denied: User is not production admin');
-      return;
-    }
-
-    // Return user data for further use (optional)
+    // Return user data for client-side role handling
     return userData;
   } catch (error) {
     console.log('AUTHENTICATION ERROR', error);
